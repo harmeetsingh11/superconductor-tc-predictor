@@ -1,0 +1,29 @@
+# Common tasks. Run `make help` to list them.
+# Every target runs inside the project's uv-managed virtual environment.
+
+.DEFAULT_GOAL := help
+.PHONY: help setup check-env data lint format test
+
+help: ## Show available commands
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
+		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+
+setup: ## Create .venv and install all dependencies from uv.lock
+	uv sync --frozen
+
+check-env: ## Verify every ML library runs on this CPU
+	uv run python scripts/check_env.py
+
+data: ## Download the dataset if it is missing (it is committed, so usually a no-op)
+	uv run python -m superconductor_tc.data
+
+lint: ## Check code style and common bugs
+	uv run ruff check .
+	uv run ruff format --check .
+
+format: ## Auto-format code
+	uv run ruff format .
+	uv run ruff check --fix .
+
+test: ## Run the test suite
+	uv run pytest

@@ -1,0 +1,86 @@
+[project]
+name = "superconductor-tc-predictor"
+version = "0.1.0"
+description = "Predict a superconductor's critical temperature (Tc) from its chemical formula, served as a production-style ML API."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Harmeet Singh" }]
+requires-python = ">=3.12,<3.13"
+
+# Runtime dependencies only: this is everything the prediction service needs.
+# Training, notebook and deep-learning extras live in dependency groups below,
+# so the production Docker image stays small.
+dependencies = [
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "scikit-learn>=1.5",
+    # CPU-only XGBoost build: the default `xgboost` wheel on Linux also installs
+    # ~200 MB of NVIDIA NCCL GPU libraries this project never uses. `xgboost-cpu` has
+    # no macOS wheels, so macOS falls back to the regular package (which has no NCCL).
+    # Both install the same `import xgboost` module.
+    "xgboost-cpu>=3.0; sys_platform != 'darwin'",
+    "xgboost>=3.0; sys_platform == 'darwin'",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "pydantic>=2.8",
+    "pyyaml>=6.0",
+]
+
+[dependency-groups]
+# Tests and linting
+dev = [
+    "pytest>=8.3",
+    "httpx>=0.27",
+    "ruff>=0.8",
+]
+# Notebook, EDA, extra models and model export (ONNX)
+ml = [
+    "lightgbm>=4.5",
+    "matplotlib>=3.9",
+    "seaborn>=0.13",
+    "jupyterlab>=4.2",
+    "ipykernel>=6.29",
+    "nbconvert>=7.16",
+    "onnx>=1.16",
+    "onnxruntime>=1.19",
+    "onnxmltools>=1.12",
+    "skl2onnx>=1.17",
+]
+# Neural network experiments (CPU-only PyTorch build, see [tool.uv.sources])
+nn = [
+    "torch>=2.4",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/superconductor_tc"]
+
+[tool.uv]
+# `uv sync` installs everything for local development.
+# The Docker image uses `uv sync --no-default-groups` to install runtime deps only.
+default-groups = ["dev", "ml", "nn"]
+
+# Use the CPU-only PyTorch wheels (about 200 MB instead of several GB of CUDA libraries).
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["*.ipynb"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
