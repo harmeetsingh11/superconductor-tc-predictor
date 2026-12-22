@@ -3,7 +3,7 @@
 A quantile regressor predicts a lower and an upper quantile of Tc (e.g. the 10th and
 90th percentiles, an 80% interval). Trained on the training data, such intervals are
 usually too narrow on new materials: on this dataset an "80%" interval contains the
-true Tc only about 63% of the time.
+true Tc only about 60% of the time.
 
 Split-conformal calibration fixes this (Romano, Patterson & Candès, "Conformalized
 Quantile Regression", NeurIPS 2019): on calibration data the model never saw, measure by
