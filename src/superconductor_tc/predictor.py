@@ -10,13 +10,14 @@ For each formula it returns:
 - the material family,
 - the features that pushed this prediction up or down most (SHAP contributions, kelvin),
 - warnings, e.g. for elements the model never saw during training.
+
+The post-processing rules are shared with the ONNX serverless function (postprocess.py).
 """
 
 from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -29,13 +30,11 @@ from superconductor_tc.artifacts import (
     QUANTILE_FILE,
     REGRESSOR_FILE,
 )
-from superconductor_tc.features import (
-    FEATURE_COLUMNS,
-    FormulaFeaturizer,
-    material_family,
-)
+from superconductor_tc.features import FEATURE_COLUMNS, FormulaFeaturizer
 from superconductor_tc.formula import parse_formula
-from superconductor_tc.intervals import apply_margins
+from superconductor_tc.postprocess import Prediction, build_predictions
+
+__all__ = ["Prediction", "TcPredictor", "describe_feature"]
 
 # Human-readable names for the engineered features, used in explanations.
 FEATURE_DESCRIPTIONS = {
@@ -60,25 +59,6 @@ def describe_feature(name: str) -> str:
     return FEATURE_DESCRIPTIONS.get(name, name)
 
 
-@dataclass
-class Prediction:
-    formula: str
-    family: str
-    tc_k: float
-    interval_low_k: float
-    interval_high_k: float
-    interval_coverage: float
-    probability_above_77k: float
-    above_77k: bool
-    warnings: list[str] = field(default_factory=list)
-    # SHAP explanation; None when the prediction was made with explain=False
-    baseline_k: float | None = None
-    top_contributions: list[dict] | None = None
-
-    def to_dict(self) -> dict:
-        return asdict(self)
-
-
 class TcPredictor:
     """The three trained models plus their metadata, loaded once and reused."""
 
@@ -98,7 +78,6 @@ class TcPredictor:
         self._quantile = self._load_booster(models_dir / QUANTILE_FILE)
         self._classifier = self._load_booster(models_dir / CLASSIFIER_FILE)
         self._featurizer = FormulaFeaturizer()
-        self._seen_elements = set(self.metadata["elements_seen_in_training"])
         self.top_k = top_k
 
     @staticmethod
@@ -132,44 +111,23 @@ class TcPredictor:
         if not formulas:
             return []
         compositions = [parse_formula(f) for f in formulas]
-        families = [material_family(c) for c in compositions]
         X = self._featurizer.transform(formulas)
 
-        tc = self._regressor.inplace_predict(X)
-        bounds = self._quantile.inplace_predict(X)
-        probability = self._classifier.inplace_predict(X)
-        contributions = (
-            self._regressor.predict(xgb.DMatrix(X), pred_contribs=True) if explain else None
+        predictions = build_predictions(
+            formulas,
+            compositions,
+            raw_tc=self._regressor.inplace_predict(X),
+            raw_bounds=self._quantile.inplace_predict(X),
+            probability=self._classifier.inplace_predict(X),
+            metadata=self.metadata,
         )
-
-        intervals = self.metadata["intervals"]
-        low, high = apply_margins(bounds[:, 0], bounds[:, 1], families, intervals["margins"])
-        tc_clipped = np.maximum(tc, 0.0)  # Tc cannot be negative
-        # The point estimate and the interval come from different models; keep the point
-        # inside its interval (this only ever widens the interval, so coverage holds).
-        low, high = np.minimum(low, tc_clipped), np.maximum(high, tc_clipped)
-
-        predictions = []
-        for i, (formula, composition, family) in enumerate(
-            zip(formulas, compositions, families, strict=True)
-        ):
-            prediction = Prediction(
-                formula=formula,
-                family=family,
-                tc_k=round(float(tc_clipped[i]), 2),
-                interval_low_k=round(float(low[i]), 2),
-                interval_high_k=round(float(high[i]), 2),
-                interval_coverage=intervals["coverage"],
-                probability_above_77k=round(float(probability[i]), 4),
-                above_77k=bool(probability[i] >= self.threshold),
-                warnings=self._warnings(composition, float(tc[i])),
-            )
-            if contributions is not None:
+        if explain:
+            contributions = self._regressor.predict(xgb.DMatrix(X), pred_contribs=True)
+            for prediction, row in zip(predictions, contributions, strict=True):
                 # The last column is the model's baseline (its average prediction);
                 # baseline + all contributions = the raw prediction.
-                prediction.baseline_k = round(float(contributions[i, -1]), 2)
-                prediction.top_contributions = self._top_contributions(contributions[i, :-1])
-            predictions.append(prediction)
+                prediction.baseline_k = round(float(row[-1]), 2)
+                prediction.top_contributions = self._top_contributions(row[:-1])
         return predictions
 
     def _top_contributions(self, row: np.ndarray) -> list[dict]:
@@ -182,17 +140,3 @@ class TcPredictor:
             }
             for j in order
         ]
-
-    def _warnings(self, composition: dict[str, float], raw_tc: float) -> list[str]:
-        warnings = []
-        unseen = sorted(set(composition) - self._seen_elements)
-        if unseen:
-            warnings.append(
-                f"Contains element(s) never seen in training: {', '.join(unseen)}. "
-                "The prediction is an extrapolation and may be unreliable."
-            )
-        if raw_tc < 0:
-            warnings.append(
-                f"The model's raw estimate was negative ({raw_tc:.1f} K) and was set to 0 K."
-            )
-        return warnings

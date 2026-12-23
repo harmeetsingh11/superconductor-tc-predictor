@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 from superconductor_tc import __version__
 from superconductor_tc.formula import MAX_FORMULA_LENGTH, FormulaError, parse_formula
+from superconductor_tc.postprocess import response_dict
 from superconductor_tc.predictor import Prediction, TcPredictor
 
 logger = logging.getLogger("superconductor_tc.api")
@@ -154,30 +155,7 @@ def _predictor(request: Request) -> TcPredictor:
 
 
 def _to_response(prediction: Prediction, predictor: TcPredictor) -> dict:
-    explanation = None
-    if prediction.top_contributions is not None:
-        explanation = {
-            "baseline_k": prediction.baseline_k,
-            "top_contributions": prediction.top_contributions,
-        }
-    return {
-        "formula": prediction.formula,
-        "family": prediction.family,
-        "tc_k": prediction.tc_k,
-        "interval": {
-            "low_k": prediction.interval_low_k,
-            "high_k": prediction.interval_high_k,
-            "coverage": prediction.interval_coverage,
-        },
-        "above_77k": {
-            "probability": prediction.probability_above_77k,
-            "predicted": prediction.above_77k,
-            "threshold": predictor.threshold,
-        },
-        "explanation": explanation,
-        "warnings": prediction.warnings,
-        "model_id": predictor.model_id,
-    }
+    return response_dict(prediction, threshold=predictor.threshold, model_id=predictor.model_id)
 
 
 @app.get("/", include_in_schema=False)
