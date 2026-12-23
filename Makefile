@@ -2,7 +2,7 @@
 # Every target runs inside the project's uv-managed virtual environment.
 
 .DEFAULT_GOAL := help
-.PHONY: help setup check-env data lint format test
+.PHONY: help setup check-env data lint format test notebook
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -27,3 +27,7 @@ format: ## Auto-format code
 
 test: ## Run the test suite
 	uv run pytest
+
+notebook: ## Re-run notebook.ipynb top to bottom in a fresh kernel and save outputs (~10-15 min)
+	uv run jupyter nbconvert --to notebook --execute --inplace \
+		--ExecutePreprocessor.timeout=3600 notebook.ipynb
