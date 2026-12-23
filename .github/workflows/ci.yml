@@ -1,0 +1,86 @@
+# Continuous integration: every push to main and every pull request is linted, tested,
+# and the production Docker image is built and smoke-tested.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: '0.11.31' # same uv as the Dockerfile and the version that wrote uv.lock
+
+jobs:
+  test:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Third-party action pinned to a commit SHA (supply-chain safety)
+      - name: Install uv
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      # Runtime + test dependencies only: the tests never need the notebook or PyTorch
+      # extras. --locked fails the build if uv.lock is out of date with pyproject.toml.
+      - name: Install dependencies
+        run: uv sync --locked --no-default-groups --group dev
+
+      # --no-sync: `uv run` would otherwise install the default groups (incl. PyTorch)
+      - name: Lint
+        run: |
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check .
+
+      - name: Test
+        run: uv run --no-sync pytest
+
+  docker:
+    name: Build and smoke-test the Docker image
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the image
+        run: docker build -t superconductor-tc-predictor:ci .
+
+      - name: Image size
+        run: docker image ls superconductor-tc-predictor:ci
+
+      - name: Start the container
+        run: docker run -d --name api -p 9696:9696 superconductor-tc-predictor:ci
+
+      - name: Wait for the health check to pass
+        run: |
+          for attempt in $(seq 1 45); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' api)
+            echo "attempt $attempt: $status"
+            if [ "$status" = "healthy" ]; then exit 0; fi
+            sleep 2
+          done
+          echo "Container did not become healthy"
+          exit 1
+
+      - name: Call the API (/predict and /screen)
+        run: python3 scripts/request_example.py
+
+      - name: Check the container does not run as root
+        run: test "$(docker exec api id -u)" = "10001"
+
+      - name: Container logs
+        if: always()
+        run: docker logs api
