@@ -45,6 +45,7 @@ def test_predict(client):
     assert body["above_77k"]["predicted"] is True
     assert body["explanation"]["top_contributions"][0]["feature"] == "is_cuprate"
     assert "X-Process-Time-Ms" in response.headers
+    assert response.headers["X-Served-By"]  # host name: the pod name in Kubernetes
 
 
 @pytest.mark.parametrize(

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import os
+import socket
 import time
 from contextlib import asynccontextmanager
 
@@ -28,6 +29,7 @@ from superconductor_tc.predictor import Prediction, TcPredictor
 logger = logging.getLogger("superconductor_tc.api")
 MAX_SCREEN_FORMULAS = 1000
 MAX_EXPLAINED = 100
+SERVED_BY = socket.gethostname()  # the pod name in Kubernetes, the container ID in Docker
 
 
 # --------------------------------------------------------------------------------------
@@ -139,10 +141,11 @@ app = FastAPI(
 
 
 @app.middleware("http")
-async def add_timing_headers(request: Request, call_next):
+async def add_response_headers(request: Request, call_next):
     started = time.perf_counter()
     response = await call_next(request)
     response.headers["X-Process-Time-Ms"] = f"{1000 * (time.perf_counter() - started):.1f}"
+    response.headers["X-Served-By"] = SERVED_BY  # shows load balancing across replicas
     return response
 
 

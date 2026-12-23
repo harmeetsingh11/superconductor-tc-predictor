@@ -2,11 +2,16 @@
 # Every target runs inside the project's uv-managed virtual environment.
 
 .DEFAULT_GOAL := help
-IMAGE ?= superconductor-tc-predictor:latest
-.PHONY: help setup check-env data lint format test notebook train serve docker-build docker-run
+IMAGE_NAME := superconductor-tc-predictor
+VERSION := $(shell grep -m1 '^version = ' pyproject.toml | cut -d '"' -f2)
+IMAGE ?= $(IMAGE_NAME):$(VERSION)
+CLUSTER := superconductor-tc
+METRICS_SERVER_VERSION := v0.9.0
+.PHONY: help setup check-env data lint format test notebook train serve docker-build docker-run \
+	k8s-up k8s-down load-test
 
 help: ## Show available commands
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
 setup: ## Create .venv and install all dependencies from uv.lock
@@ -39,8 +44,23 @@ train: ## Train the final models from configs/train.yaml and save them to models
 serve: ## Start the prediction API on http://localhost:9696 (docs at /docs)
 	uv run uvicorn predict:app --host 0.0.0.0 --port 9696
 
-docker-build: ## Build the production Docker image
-	docker build -t $(IMAGE) .
+docker-build: ## Build the production Docker image (tagged with the version and latest)
+	docker build -t $(IMAGE) -t $(IMAGE_NAME):latest .
 
 docker-run: ## Run the Docker image on http://localhost:9696 (Ctrl+C to stop)
 	docker run --rm --name superconductor-tc -p 9696:9696 $(IMAGE)
+
+k8s-up: docker-build ## Create a local kind cluster with metrics-server and deploy the API (port 30096)
+	kind create cluster --config k8s/kind-config.yaml
+	kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/download/$(METRICS_SERVER_VERSION)/components.yaml
+	kubectl -n kube-system patch deployment metrics-server --type=json \
+		-p '[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
+	kind load docker-image $(IMAGE) --name $(CLUSTER)
+	kubectl apply -k k8s/
+	kubectl rollout status deployment/superconductor-tc --timeout=180s
+
+k8s-down: ## Delete the local kind cluster
+	kind delete cluster --name $(CLUSTER)
+
+load-test: ## Load-test the API on the cluster for 120 s (watch: kubectl get hpa -w)
+	uv run python scripts/load_test.py --url http://localhost:30096
