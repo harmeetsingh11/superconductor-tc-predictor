@@ -2,7 +2,8 @@
 # Every target runs inside the project's uv-managed virtual environment.
 
 .DEFAULT_GOAL := help
-.PHONY: help setup check-env data lint format test notebook train serve
+IMAGE ?= superconductor-tc-predictor:latest
+.PHONY: help setup check-env data lint format test notebook train serve docker-build docker-run
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -37,3 +38,9 @@ train: ## Train the final models from configs/train.yaml and save them to models
 
 serve: ## Start the prediction API on http://localhost:9696 (docs at /docs)
 	uv run uvicorn predict:app --host 0.0.0.0 --port 9696
+
+docker-build: ## Build the production Docker image
+	docker build -t $(IMAGE) .
+
+docker-run: ## Run the Docker image on http://localhost:9696 (Ctrl+C to stop)
+	docker run --rm --name superconductor-tc -p 9696:9696 $(IMAGE)

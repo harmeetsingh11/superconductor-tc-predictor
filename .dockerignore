@@ -1,0 +1,26 @@
+# Keep the Docker build context small and free of secrets: the image only needs
+# pyproject.toml, uv.lock, .python-version, README.md, LICENSE, src/, predict.py and models/.
+.git
+.github
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.ipynb_checkpoints
+.vscode
+.idea
+.env
+*.pem
+scratch/
+
+data/
+docs/
+tests/
+scripts/
+configs/
+notebook.ipynb
+train.py
+Makefile
+Dockerfile
+.dockerignore
