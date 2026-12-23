@@ -2,7 +2,7 @@
 # Every target runs inside the project's uv-managed virtual environment.
 
 .DEFAULT_GOAL := help
-.PHONY: help setup check-env data lint format test notebook train
+.PHONY: help setup check-env data lint format test notebook train serve
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -34,3 +34,6 @@ notebook: ## Re-run notebook.ipynb top to bottom in a fresh kernel and save outp
 
 train: ## Train the final models from configs/train.yaml and save them to models/ (~1 min)
 	uv run python train.py
+
+serve: ## Start the prediction API on http://localhost:9696 (docs at /docs)
+	uv run uvicorn predict:app --host 0.0.0.0 --port 9696
