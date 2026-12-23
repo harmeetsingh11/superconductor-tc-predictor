@@ -2,7 +2,7 @@
 # Every target runs inside the project's uv-managed virtual environment.
 
 .DEFAULT_GOAL := help
-.PHONY: help setup check-env data lint format test notebook
+.PHONY: help setup check-env data lint format test notebook train
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -31,3 +31,6 @@ test: ## Run the test suite
 notebook: ## Re-run notebook.ipynb top to bottom in a fresh kernel and save outputs (~10-15 min)
 	uv run jupyter nbconvert --to notebook --execute --inplace \
 		--ExecutePreprocessor.timeout=3600 notebook.ipynb
+
+train: ## Train the final models from configs/train.yaml and save them to models/ (~1 min)
+	uv run python train.py

@@ -1,0 +1,25 @@
+# Final model configuration, read by train.py.
+# The values were chosen in notebook.ipynb (sections 13-16); see the comments there.
+
+seed: 42 # used for every split and model, so training is reproducible
+test_size: 0.2 # hold-out test set, same split as the notebook
+learning_rate: 0.1 # shared by all XGBoost models
+
+regressor: # predicts Tc in kelvin
+  max_depth: 8
+  min_child_weight: 3
+  n_estimators: 865 # from early stopping in the notebook
+  subsample: 0.8
+  colsample_bytree: 0.8
+
+classifier: # predicts P(Tc >= 77 K)
+  max_depth: 8
+  n_estimators: 256
+  subsample: 0.8
+  colsample_bytree: 0.8
+threshold_folds: 5 # out-of-fold predictions used to choose the decision threshold
+
+intervals: # conformalized quantile regression (superconductor_tc.intervals)
+  coverage: 0.8 # 80% prediction intervals (10th to 90th percentile)
+  calibration_size: 0.2 # share of the training set held out to calibrate the intervals
+  min_group_size: 50 # smaller families use the global calibration margin
