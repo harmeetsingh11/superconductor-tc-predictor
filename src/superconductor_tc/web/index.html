@@ -446,6 +446,7 @@
         <button type="submit" id="predict-button">Predict</button>
       </form>
       <div class="examples" id="examples"><span>Try</span></div>
+      <p class="note" id="status" role="status" hidden></p>
       <p class="form-error" id="form-error" role="alert"></p>
 
       <section class="result" id="result" aria-live="polite" hidden>
@@ -523,6 +524,10 @@ Al</textarea
       </details>
 
       <footer>
+        <p id="browser-note" hidden>
+          This version runs the models entirely in your browser: the formulas
+          you type never leave your device.
+        </p>
         <p>
           Every material the model learned from is a known superconductor, so it
           estimates how high the critical temperature would be, not whether a
@@ -717,6 +722,40 @@ Al</textarea
           $('model-id').textContent = `Model ${p.model_id}.`;
         }
 
+        // The API serves this page and answers /predict and /screen. The static site (built by
+        // browser_export.py) sets data-backend="browser" and runs the same models in the page.
+        const IN_BROWSER =
+          document.documentElement.dataset.backend === 'browser';
+        let localModel = null;
+
+        function loadLocalModel() {
+          if (!localModel) {
+            const status = $('status');
+            status.hidden = false;
+            status.textContent =
+              'Loading the models into your browser (about 4 MB, first visit only)…';
+            localModel = import('./browser.js')
+              .then((module) => module.loadPredictor('./'))
+              .then((model) => {
+                status.hidden = true;
+                return model;
+              })
+              .catch((error) => {
+                status.textContent = `Could not load the models: ${error.message}`;
+                throw error;
+              });
+          }
+          return localModel;
+        }
+
+        async function call(path, body) {
+          if (!IN_BROWSER) return post(path, body);
+          const model = await loadLocalModel();
+          return path === 'predict'
+            ? model.predict(body.formula)
+            : model.screen(body.formulas, body.explain_top);
+        }
+
         async function post(path, body) {
           const response = await fetch(path, {
             method: 'POST',
@@ -741,7 +780,7 @@ Al</textarea
           button.textContent = 'Predicting…';
           $('form-error').textContent = '';
           try {
-            showPrediction(await post('predict', { formula }));
+            showPrediction(await call('predict', { formula }));
             const url = new URL(window.location);
             url.searchParams.set('formula', formula);
             window.history.replaceState(null, '', url);
@@ -761,7 +800,7 @@ Al</textarea
           $('screen-error').textContent = '';
           const output = $('screen-output');
           try {
-            const data = await post('screen', { formulas, explain_top: 0 });
+            const data = await call('screen', { formulas, explain_top: 0 });
             const table = document.createElement('table');
             const head = table.createTHead().insertRow();
             for (const [text, numeric] of [
@@ -823,6 +862,7 @@ Al</textarea
         }
 
         drawScale();
+        if (IN_BROWSER) $('browser-note').hidden = false;
         const examples = $('examples');
         for (const formula of EXAMPLES) {
           const button = document.createElement('button');

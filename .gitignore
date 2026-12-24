@@ -28,3 +28,6 @@ htmlcov/
 
 # Local scratch space
 scratch/
+
+# Static demo site, built by `make site`
+site/

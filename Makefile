@@ -9,7 +9,7 @@ LAMBDA_IMAGE ?= $(IMAGE_NAME)-lambda:$(VERSION)
 CLUSTER := superconductor-tc
 METRICS_SERVER_VERSION := v0.9.0
 .PHONY: help setup check-env data lint format test notebook train serve docker-build docker-run \
-	k8s-up k8s-down load-test onnx lambda-build lambda-run
+	k8s-up k8s-down load-test onnx lambda-build lambda-run site site-serve
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -74,3 +74,9 @@ lambda-build: ## Build the AWS Lambda container image (ONNX runtime only)
 
 lambda-run: ## Run the Lambda image locally on port 9000 (AWS runtime interface emulator)
 	docker run --rm --name superconductor-tc-lambda -p 127.0.0.1:9000:8080 $(LAMBDA_IMAGE)
+
+site: ## Build the static in-browser demo into site/ (the Hugging Face static Space)
+	uv run python -m superconductor_tc.browser_export --output site
+
+site-serve: site ## Build the static demo and serve it on http://localhost:8000
+	uv run python -m http.server 8000 --bind 127.0.0.1 --directory site

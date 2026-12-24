@@ -87,21 +87,27 @@ def _sha256_source(block: str) -> str:
     return f"'sha256-{base64.b64encode(digest).decode()}'"
 
 
-def content_security_policy(page: str) -> str:
-    """Strict CSP allowing exactly the page's inline <script> and <style> blocks."""
+def content_security_policy(
+    page: str, script_sources: tuple[str, ...] = (), frame_ancestors: bool = True
+) -> str:
+    """Strict CSP allowing exactly the page's inline <script> and <style> blocks.
+
+    script_sources adds sources such as "'self'" (the static site loads browser.js);
+    frame_ancestors=False leaves out the directive browsers ignore in a <meta> tag.
+    """
     scripts = re.findall(r"<script>(.*?)</script>", page, flags=re.DOTALL)
     styles = re.findall(r"<style>(.*?)</style>", page, flags=re.DOTALL)
     if not scripts or not styles:
         raise ValueError("expected inline <script> and <style> blocks in the page")
-    return "; ".join(
-        [
-            "default-src 'none'",
-            "script-src " + " ".join(_sha256_source(s) for s in scripts),
-            "style-src " + " ".join(_sha256_source(s) for s in styles),
-            "connect-src 'self'",  # the page only calls this service
-            "img-src 'self' data:",
-            "base-uri 'none'",
-            "form-action 'none'",  # forms are handled by the script, never submitted
-            "frame-ancestors 'self' https://huggingface.co",  # Spaces embeds the app
-        ]
-    )
+    directives = [
+        "default-src 'none'",
+        "script-src " + " ".join([*script_sources, *(_sha256_source(s) for s in scripts)]),
+        "style-src " + " ".join(_sha256_source(s) for s in styles),
+        "connect-src 'self'",  # the page only calls this service (or loads its model files)
+        "img-src 'self' data:",
+        "base-uri 'none'",
+        "form-action 'none'",  # forms are handled by the script, never submitted
+    ]
+    if frame_ancestors:
+        directives.append("frame-ancestors 'self' https://huggingface.co")  # Spaces embeds it
+    return "; ".join(directives)

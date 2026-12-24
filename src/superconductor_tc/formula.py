@@ -16,7 +16,7 @@ import re
 from superconductor_tc.elements import ATOMIC_NUMBER, ELEMENTS_BEYOND_RN
 
 MAX_FORMULA_LENGTH = 200
-_NUMBER = re.compile(r"\d+(?:\.\d*)?|\.\d+")
+_NUMBER = re.compile(r"[0-9]+(?:\.[0-9]*)?|\.[0-9]+")  # ASCII digits only, not any Unicode digit
 _SYMBOL = re.compile(r"[A-Z][a-z]?")
 
 
