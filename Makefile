@@ -46,13 +46,13 @@ onnx: ## Export the models to models/model.onnx and verify it against XGBoost (r
 	uv run python -m superconductor_tc.onnx_export
 
 serve: ## Start the prediction API on http://localhost:9696 (docs at /docs)
-	uv run uvicorn predict:app --host 0.0.0.0 --port 9696
+	uv run uvicorn predict:app --host 127.0.0.1 --port 9696
 
 docker-build: ## Build the production Docker image (tagged with the version and latest)
 	docker build -t $(IMAGE) -t $(IMAGE_NAME):latest .
 
 docker-run: ## Run the Docker image on http://localhost:9696 (Ctrl+C to stop)
-	docker run --rm --name superconductor-tc -p 9696:9696 $(IMAGE)
+	docker run --rm --name superconductor-tc -p 127.0.0.1:9696:9696 $(IMAGE)
 
 k8s-up: docker-build ## Create a local kind cluster with metrics-server and deploy the API (port 30096)
 	kind create cluster --config k8s/kind-config.yaml
@@ -73,4 +73,4 @@ lambda-build: ## Build the AWS Lambda container image (ONNX runtime only)
 	docker build -f serverless/Dockerfile -t $(LAMBDA_IMAGE) .
 
 lambda-run: ## Run the Lambda image locally on port 9000 (AWS runtime interface emulator)
-	docker run --rm --name superconductor-tc-lambda -p 9000:8080 $(LAMBDA_IMAGE)
+	docker run --rm --name superconductor-tc-lambda -p 127.0.0.1:9000:8080 $(LAMBDA_IMAGE)

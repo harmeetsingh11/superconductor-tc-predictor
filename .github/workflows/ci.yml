@@ -47,6 +47,27 @@ jobs:
       - name: Test
         run: uv run --no-sync pytest
 
+  audit:
+    name: Audit shipped dependencies for known vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: ${{ env.UV_VERSION }}
+
+      # Exactly what ships in the two images: the runtime dependencies plus the serverless
+      # group, pinned and hash-checked from uv.lock. A newly published advisory turns CI red.
+      - name: pip-audit
+        run: |
+          uv export --frozen --no-default-groups --group serverless --no-emit-project \
+            --output-file shipped-requirements.txt
+          uvx pip-audit==2.9.0 --requirement shipped-requirements.txt --require-hashes \
+            --disable-pip --progress-spinner off
+
   docker:
     name: Build and smoke-test the Docker image
     runs-on: ubuntu-latest

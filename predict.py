@@ -3,7 +3,7 @@
 Run locally:
     uv run uvicorn predict:app --host 0.0.0.0 --port 9696     (or: make serve)
 
-Then open http://localhost:9696/docs for interactive API documentation.
+Then open http://localhost:9696 for the demo page, or /docs for the API documentation.
 
 The models are loaded once at start-up from models/ (override with the MODELS_DIR
 environment variable). Model loading and inference live in superconductor_tc.predictor;
@@ -17,20 +17,29 @@ import os
 import socket
 import time
 from contextlib import asynccontextmanager
+from importlib.resources import files
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from superconductor_tc import __version__
 from superconductor_tc.formula import MAX_FORMULA_LENGTH, FormulaError, parse_formula
 from superconductor_tc.postprocess import response_dict
 from superconductor_tc.predictor import Prediction, TcPredictor
+from superconductor_tc.security import (
+    SECURITY_HEADERS,
+    BodySizeLimitMiddleware,
+    content_security_policy,
+)
 
 logger = logging.getLogger("superconductor_tc.api")
 MAX_SCREEN_FORMULAS = 1000
 MAX_EXPLAINED = 100
 SERVED_BY = socket.gethostname()  # the pod name in Kubernetes, the container ID in Docker
+# Demo web page served at "/" (it calls /predict and /screen from the browser)
+DEMO_PAGE = (files("superconductor_tc") / "web" / "index.html").read_text(encoding="utf-8")
+DEMO_PAGE_CSP = content_security_policy(DEMO_PAGE)
 
 
 # --------------------------------------------------------------------------------------
@@ -147,7 +156,12 @@ async def add_response_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Process-Time-Ms"] = f"{1000 * (time.perf_counter() - started):.1f}"
     response.headers["X-Served-By"] = SERVED_BY  # shows load balancing across replicas
+    response.headers.update(SECURITY_HEADERS)
     return response
+
+
+# Outermost: oversized bodies are refused before anything reads them.
+app.add_middleware(BodySizeLimitMiddleware)
 
 
 def _predictor(request: Request) -> TcPredictor:
@@ -158,9 +172,10 @@ def _to_response(prediction: Prediction, predictor: TcPredictor) -> dict:
     return response_dict(prediction, threshold=predictor.threshold, model_id=predictor.model_id)
 
 
-@app.get("/", include_in_schema=False)
-def root():
-    return RedirectResponse(url="/docs")
+@app.get("/", include_in_schema=False, response_class=HTMLResponse)
+def demo_page():
+    """A small web page for trying the service in a browser."""
+    return HTMLResponse(DEMO_PAGE, headers={"Content-Security-Policy": DEMO_PAGE_CSP})
 
 
 @app.get("/health", response_model=HealthResponse, tags=["service"])

@@ -25,9 +25,12 @@ def test_health(client):
     assert body["status"] == "ok" and len(body["model_id"]) == 12
 
 
-def test_root_redirects_to_docs(client):
-    response = client.get("/", follow_redirects=False)
-    assert response.status_code in (302, 307) and response.headers["location"] == "/docs"
+def test_root_serves_the_demo_page(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "<title>Superconductor critical temperature predictor</title>" in response.text
+    assert 'href="docs"' in response.text  # relative links work behind any path prefix
 
 
 def test_model_info(client):
@@ -90,3 +93,35 @@ def test_screen_limits(client):
     assert client.post("/screen", json={"formulas": ["Nb"] * 1001}).status_code == 422
     too_many = {"formulas": ["Nb"], "explain_top": 101}
     assert client.post("/screen", json=too_many).status_code == 422
+
+
+def test_security_headers(client):
+    page = client.get("/")
+    policy = page.headers["content-security-policy"]
+    assert "default-src 'none'" in policy
+    assert "script-src 'sha256-" in policy and "style-src 'sha256-" in policy
+    assert "frame-ancestors 'self' https://huggingface.co" in policy
+    api = client.post("/predict", json={"formula": "MgB2"})
+    for response in (page, api):
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["referrer-policy"] == "no-referrer"
+
+
+def test_largest_legitimate_request_is_accepted(client):
+    formulas = ["Nb3Sn" * 40] * 1000  # 1,000 formulas of the maximum 200 characters
+    response = client.post("/screen", json={"formulas": formulas, "explain_top": 0})
+    assert response.status_code == 200 and response.json()["ranked"] == 1000
+
+
+def test_oversized_request_bodies_are_refused(client):
+    too_big = {"formulas": ["Nb3Sn" * 40] * 2000}  # about 400 KB
+    response = client.post("/screen", json=too_big)
+    assert response.status_code == 413 and "too large" in response.json()["detail"]
+
+    def streamed():  # chunked upload without a Content-Length header
+        for _ in range(300):
+            yield b"x" * 1024
+
+    headers = {"Content-Type": "application/json"}
+    assert client.post("/screen", content=streamed(), headers=headers).status_code == 413
+    assert client.post("/predict", json={"formula": "MgB2"}).status_code == 200
