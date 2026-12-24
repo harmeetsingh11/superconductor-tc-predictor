@@ -175,8 +175,7 @@ export class TcPredictor {
     const tc = sumTrees(this.models.regressor, x)[0];
     const quantiles = sumTrees(this.models.quantile, x).sort((a, b) => a - b); // as XGBoost does
     const margin = sumTrees(this.models.classifier, x)[0];
-    const probability = Math.fround(1 / (1 + Math.exp(-margin)));
-    return { tc, quantiles, probability };
+    return { tc, quantiles, margin, probability: sigmoid32(margin) };
   }
 
   // XGBoost's exact TreeSHAP for the regressor: one value per feature, then the baseline.
@@ -344,10 +343,9 @@ function loadTrees(spec, buffer) {
     const { dtype, offset, length } = spec.arrays[name];
     return new ARRAY_TYPES[dtype](buffer, offset, length);
   };
-  const logit = (p) => Math.log(p / (1 - p));
   const base =
     spec.objective === 'binary:logistic'
-      ? spec.base_score.map(logit)
+      ? spec.base_score.map(logit32)
       : spec.base_score;
   return {
     nTrees: spec.n_trees,
@@ -362,6 +360,110 @@ function loadTrees(spec, buffer) {
     defaultLeft: view('default_left'),
     cover: spec.arrays.cover ? view('cover') : null,
   };
+}
+
+// ---- XGBoost's float32 arithmetic for the classifier -----------------------------------
+// XGBoost computes the classifier's base margin and probability in C++ float code that calls
+// the C library's logf and expf. On Linux (the API's Docker image, CI) these are glibc's,
+// which are not correctly rounded: about 1 result in 2,000 differs from the nearest float.
+// So both are ported from glibc (sysdeps/ieee754/flt-32/e_expf.c and e_logf.c), in plain
+// double arithmetic, which gives the same bits in every browser. A float operation is the
+// double operation rounded to 32 bits (exact for + - * /), hence the Math.fround calls.
+const f32 = Math.fround;
+const scratch = new DataView(new ArrayBuffer(8));
+
+// ProbToMargin: the base score is stored as a probability; -logf(1.0f / p - 1.0f).
+const logit32 = (p) => -logf(f32(f32(1 / f32(p)) - 1));
+// Sigmoid: 1.0f / (expf(min(-x, 88.7f)) + 1.0f) (XGBoost's 1e-16 guard cannot change it).
+const sigmoid32 = (x) => f32(1 / f32(expf(Math.min(-x, f32(88.7))) + 1));
+
+// 2^(i/32): glibc's __exp2f_data.tab[i] with its index added back.
+const EXP2_TABLE = [
+  1.0, 1.0218971486541166, 1.0442737824274138, 1.0671404006768237,
+  1.0905077326652577, 1.1143867425958924, 1.1387886347566916,
+  1.1637248587775775, 1.189207115002721, 1.215247359980469, 1.241857812073484,
+  1.2690509571917332, 1.2968395546510096, 1.3252366431597413,
+  1.3542555469368927, 1.383909881963832, 1.4142135623730951, 1.4451808069770467,
+  1.4768261459394993, 1.5091644275934228, 1.5422108254079407,
+  1.5759808451078865, 1.6104903319492543, 1.645755478153965, 1.681792830507429,
+  1.718619298122478, 1.7562521603732995, 1.7947090750031072, 1.8340080864093424,
+  1.8741676341103, 1.9152065613971474, 1.9571441241754002,
+];
+const EXPF_INVLN2N = 46.16624130844683; // 32 / ln(2)
+const EXPF_SHIFT = 6755399441055744; // 0x1.8p52: adding and subtracting it rounds to an integer
+const [EXPF_C0, EXPF_C1, EXPF_C2] = [
+  1.6938359250920212e-6, 0.00023459809789509004, 0.021660849396613134,
+];
+
+/** glibc's expf for a float32 value x. */
+export function expf(x) {
+  if (Number.isNaN(x)) return x;
+  if (x > 88.72283172607422) return Infinity; // above log(2^128)
+  if (x < -103.97207641601562) return 0; // below log(2^-150)
+  const z = EXPF_INVLN2N * x; // x * 32 / ln(2) = k + r with |r| <= 1/2
+  const kd = z + EXPF_SHIFT - EXPF_SHIFT; // nearest integer k, ties to even
+  const r = z - kd;
+  const s = EXP2_TABLE[kd & 31] * pow2(kd >> 5); // 2^(k/32), exact
+  const p = EXPF_C0 * r + EXPF_C1;
+  const r2 = r * r;
+  let y = EXPF_C2 * r + 1;
+  y = p * r2 + y;
+  return f32(y * s);
+}
+
+function pow2(n) {
+  // 2^n for an integer n in the normal double range
+  scratch.setUint32(0, (n + 1023) << 20);
+  scratch.setUint32(4, 0);
+  return scratch.getFloat64(0);
+}
+
+// glibc's __logf_data: 1/c and log(c) for 16 subintervals, and the polynomial.
+const LOGF_INVC = [
+  1.398907162146528, 1.3403141896637998, 1.286432210124115, 1.2367150214269895,
+  1.1906977166711752, 1.1479821020556429, 1.1082251448272158,
+  1.0711297413057381, 1.036437278977283, 1.0, 0.9492859795739057,
+  0.8951049428609004, 0.8476821620351103, 0.8050314851692001,
+  0.7664671008843108, 0.731428603316328,
+];
+const LOGF_LOGC = [
+  -0.33569133332882284, -0.2929040563774074, -0.2518726580937369,
+  -0.21245868807117255, -0.17453945183745634, -0.1380057072319758,
+  -0.10275976698545139, -0.06871392447020525, -0.0357891387398228, 0.0,
+  0.05204517742929496, 0.11081431298787942, 0.1652495223695143,
+  0.21687389031699977, 0.2659635028121397, 0.3127556664073557,
+];
+const LOGF_LN2 = 0.6931471805599453;
+const [LOGF_A0, LOGF_A1, LOGF_A2] = [
+  -0.25089342214237154, 0.333456765744066, -0.4999997485802103,
+];
+
+/** glibc's logf for a float32 value x. */
+export function logf(x) {
+  scratch.setFloat32(0, x);
+  let ix = scratch.getUint32(0);
+  if (ix === 0x3f800000) return 0;
+  if ((ix - 0x00800000) >>> 0 >= 0x7f000000) {
+    // zero, subnormal, negative, inf or nan
+    if (x === 0) return -Infinity;
+    if (x === Infinity) return x;
+    if (!(x > 0)) return NaN;
+    scratch.setFloat32(0, x * 8388608); // subnormal: scale by 2^23 (exact)
+    ix = scratch.getUint32(0) - (23 << 23);
+  }
+  // x = 2^k * z with z in [0x3f330000, 2 * 0x3f330000), in subinterval i
+  const tmp = (ix - 0x3f330000) >>> 0;
+  const i = (tmp >>> 19) & 15;
+  const k = (tmp | 0) >> 23;
+  scratch.setUint32(0, (ix - ((tmp & 0xff800000) >>> 0)) >>> 0);
+  const z = scratch.getFloat32(0);
+  const r = z * LOGF_INVC[i] - 1; // log(x) = log1p(z/c - 1) + log(c) + k * ln(2)
+  const y0 = LOGF_LOGC[i] + k * LOGF_LN2;
+  const r2 = r * r;
+  let y = LOGF_A1 * r + LOGF_A2;
+  y = LOGF_A0 * r2 + y;
+  y = y * r2 + (y0 + r);
+  return f32(y);
 }
 
 // Walk one tree to its leaf (child indices are relative to the tree's first node).
