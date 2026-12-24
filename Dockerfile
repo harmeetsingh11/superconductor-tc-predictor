@@ -53,7 +53,7 @@ RUN groupadd --gid 10001 app \
 WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 COPY predict.py ./
-COPY models ./models
+COPY models/regressor.ubj models/quantile.ubj models/classifier.ubj models/metadata.json ./models/
 
 ENV PATH="/app/.venv/bin:$PATH" \
     MODELS_DIR=/app/models \

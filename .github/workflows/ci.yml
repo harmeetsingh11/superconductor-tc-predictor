@@ -84,3 +84,40 @@ jobs:
       - name: Container logs
         if: always()
         run: docker logs api
+
+  lambda:
+    name: Build and smoke-test the Lambda image
+    runs-on: ubuntu-latest
+    needs: test
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the image
+        run: docker build -f serverless/Dockerfile -t superconductor-tc-lambda:ci .
+
+      - name: Image size
+        run: docker image ls superconductor-tc-lambda:ci
+
+      # The AWS base image includes the Lambda runtime interface emulator
+      - name: Start the function locally
+        run: docker run -d --name fn -p 9000:8080 superconductor-tc-lambda:ci
+
+      - name: Invoke it
+        run: |
+          curl -s --retry 15 --retry-connrefused --retry-delay 2 \
+            localhost:9000/2015-03-31/functions/function/invocations \
+            -d '{"formula": "YBa2Cu3O7"}' > response.json
+          cat response.json; echo
+          python3 - <<'PY'
+          import json
+          response = json.load(open("response.json"))
+          assert response["statusCode"] == 200, response
+          body = json.loads(response["body"])
+          assert 80 < body["tc_k"] < 100 and body["family"] == "cuprate", body
+          print("OK:", body["formula"], body["tc_k"], "K")
+          PY
+
+      - name: Function logs
+        if: always()
+        run: docker logs fn
