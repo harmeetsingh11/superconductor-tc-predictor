@@ -1777,13 +1777,15 @@ ml = [
     { name = "nbconvert" },
     { name = "onnx" },
     { name = "onnxmltools" },
-    { name = "onnxruntime" },
     { name = "seaborn" },
     { name = "skl2onnx" },
 ]
 nn = [
     { name = "torch", version = "2.16.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin'" },
     { name = "torch", version = "2.16.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin'" },
+]
+serverless = [
+    { name = "onnxruntime" },
 ]
 
 [package.metadata]
@@ -1813,11 +1815,11 @@ ml = [
     { name = "nbconvert", specifier = ">=7.16" },
     { name = "onnx", specifier = ">=1.16" },
     { name = "onnxmltools", specifier = ">=1.12" },
-    { name = "onnxruntime", specifier = ">=1.19" },
     { name = "seaborn", specifier = ">=0.13" },
     { name = "skl2onnx", specifier = ">=1.17" },
 ]
 nn = [{ name = "torch", specifier = ">=2.4", index = "https://download.pytorch.org/whl/cpu" }]
+serverless = [{ name = "onnxruntime", specifier = ">=1.19" }]
 
 [[package]]
 name = "sympy"

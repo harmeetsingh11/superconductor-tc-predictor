@@ -1,0 +1,26 @@
+{
+  "model_id": "ff40f762ff7d",
+  "onnx_file": "model.onnx",
+  "onnx_sha256": "a26a1b31df5c4bbe569ff4b374ac724312cba94da707547328ceba585af02f6f",
+  "onnx_size_bytes": 11516372,
+  "opsets": {
+    "ai.onnx": 17,
+    "ai.onnx.ml": 3
+  },
+  "materials_checked": 15144,
+  "max_abs_difference": {
+    "tc": 0.0003814697265625,
+    "quantiles": 0.00028228759765625,
+    "p_above_77k": 5.066394805908203e-07
+  },
+  "tolerance": {
+    "tc": 0.001,
+    "quantiles": 0.001,
+    "p_above_77k": 1e-05
+  },
+  "versions": {
+    "onnx": "1.24.0",
+    "onnxruntime": "1.32.0",
+    "xgboost": "3.4.1"
+  }
+}

@@ -12,3 +12,8 @@ QUANTILE_FILE = "quantile.ubj"  # XGBoost quantile model: interval ends before c
 METADATA_FILE = "metadata.json"  # config, metrics, threshold, interval margins, versions
 
 MODEL_FILES = (REGRESSOR_FILE, CLASSIFIER_FILE, QUANTILE_FILE)
+
+
+# Written by `make onnx` (superconductor_tc.onnx_export) for the serverless function
+ONNX_FILE = "model.onnx"  # all three models in one ONNX graph
+ONNX_REPORT_FILE = "onnx_parity.json"  # proof that model.onnx reproduces the XGBoost models

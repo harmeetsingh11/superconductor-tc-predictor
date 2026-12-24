@@ -34,7 +34,7 @@ dev = [
     "httpx>=0.27",
     "ruff>=0.8",
 ]
-# Notebook, EDA, extra models and model export (ONNX)
+# Notebook, EDA, extra models and ONNX export
 ml = [
     "lightgbm>=4.5",
     "matplotlib>=3.9",
@@ -43,9 +43,13 @@ ml = [
     "ipykernel>=6.29",
     "nbconvert>=7.16",
     "onnx>=1.16",
-    "onnxruntime>=1.19",
     "onnxmltools>=1.12",
     "skl2onnx>=1.17",
+]
+# Serverless function (AWS Lambda): the ONNX runtime only; NumPy comes with it.
+# serverless/Dockerfile installs exactly this group.
+serverless = [
+    "onnxruntime>=1.19",
 ]
 # Neural network experiments (CPU-only PyTorch build, see [tool.uv.sources])
 nn = [
@@ -62,7 +66,7 @@ packages = ["src/superconductor_tc"]
 [tool.uv]
 # `uv sync` installs everything for local development.
 # The Docker image uses `uv sync --no-default-groups` to install runtime deps only.
-default-groups = ["dev", "ml", "nn"]
+default-groups = ["dev", "ml", "nn", "serverless"]
 
 # Use the CPU-only PyTorch wheels (about 200 MB instead of several GB of CUDA libraries).
 [tool.uv.sources]

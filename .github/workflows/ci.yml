@@ -33,10 +33,10 @@ jobs:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
 
-      # Runtime + test dependencies only: the tests never need the notebook or PyTorch
+      # Runtime + test + ONNX runtime only: the tests never need the notebook or PyTorch
       # extras. --locked fails the build if uv.lock is out of date with pyproject.toml.
       - name: Install dependencies
-        run: uv sync --locked --no-default-groups --group dev
+        run: uv sync --locked --no-default-groups --group dev --group serverless
 
       # --no-sync: `uv run` would otherwise install the default groups (incl. PyTorch)
       - name: Lint

@@ -5,10 +5,11 @@
 IMAGE_NAME := superconductor-tc-predictor
 VERSION := $(shell grep -m1 '^version = ' pyproject.toml | cut -d '"' -f2)
 IMAGE ?= $(IMAGE_NAME):$(VERSION)
+LAMBDA_IMAGE ?= $(IMAGE_NAME)-lambda:$(VERSION)
 CLUSTER := superconductor-tc
 METRICS_SERVER_VERSION := v0.9.0
 .PHONY: help setup check-env data lint format test notebook train serve docker-build docker-run \
-	k8s-up k8s-down load-test
+	k8s-up k8s-down load-test onnx lambda-build lambda-run
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -41,6 +42,9 @@ notebook: ## Re-run notebook.ipynb top to bottom in a fresh kernel and save outp
 train: ## Train the final models from configs/train.yaml and save them to models/ (~1 min)
 	uv run python train.py
 
+onnx: ## Export the models to models/model.onnx and verify it against XGBoost (run after train)
+	uv run python -m superconductor_tc.onnx_export
+
 serve: ## Start the prediction API on http://localhost:9696 (docs at /docs)
 	uv run uvicorn predict:app --host 0.0.0.0 --port 9696
 
@@ -64,3 +68,9 @@ k8s-down: ## Delete the local kind cluster
 
 load-test: ## Load-test the API on the cluster for 120 s (watch: kubectl get hpa -w)
 	uv run python scripts/load_test.py --url http://localhost:30096
+
+lambda-build: ## Build the AWS Lambda container image (ONNX runtime only)
+	docker build -f serverless/Dockerfile -t $(LAMBDA_IMAGE) .
+
+lambda-run: ## Run the Lambda image locally on port 9000 (AWS runtime interface emulator)
+	docker run --rm --name superconductor-tc-lambda -p 9000:8080 $(LAMBDA_IMAGE)
