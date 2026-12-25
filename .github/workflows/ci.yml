@@ -142,3 +142,40 @@ jobs:
       - name: Function logs
         if: always()
         run: docker logs fn
+
+  # Continuous deployment: after every green push to main, the in-browser demo (a static
+  # Hugging Face Space) is rebuilt from exactly that commit. The HF_TOKEN secret (a
+  # fine-grained token that can write to this one Space only) belongs to the
+  # huggingface-space environment, which only this job on main can use; without it the
+  # deployment is skipped, e.g. on forks.
+  deploy-space:
+    name: Deploy the demo to Hugging Face Spaces
+    runs-on: ubuntu-latest
+    needs: [audit, docker, lambda]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    timeout-minutes: 10
+    environment:
+      name: huggingface-space
+      url: https://huggingface.co/spaces/harmeetsingh11/superconductor-tc-predictor
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      # The static site is built from the models with the package's runtime dependencies
+      - name: Install dependencies
+        run: uv sync --locked --no-default-groups
+
+      - name: Build and upload the static site
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then
+            echo "::notice::HF_TOKEN secret not set; skipping the deployment."
+            exit 0
+          fi
+          make space-deploy

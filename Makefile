@@ -9,7 +9,7 @@ LAMBDA_IMAGE ?= $(IMAGE_NAME)-lambda:$(VERSION)
 CLUSTER := superconductor-tc
 METRICS_SERVER_VERSION := v0.9.0
 .PHONY: help setup check-env data lint format test notebook train serve docker-build docker-run \
-	k8s-up k8s-down load-test onnx lambda-build lambda-run site site-serve
+	k8s-up k8s-down load-test onnx lambda-build lambda-run site site-serve space-deploy
 
 help: ## Show available commands
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | \
@@ -80,3 +80,6 @@ site: ## Build the static in-browser demo into site/ (the Hugging Face static Sp
 
 site-serve: site ## Build the static demo and serve it on http://localhost:8000
 	uv run python -m http.server 8000 --bind 127.0.0.1 --directory site
+
+space-deploy: ## Deploy the committed code to the Hugging Face Space (CI does this; DRY_RUN=1 previews)
+	bash scripts/deploy_space.sh
