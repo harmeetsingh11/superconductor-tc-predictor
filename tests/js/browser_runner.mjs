@@ -16,15 +16,22 @@ const [siteDir, requestFile] = process.argv.slice(2);
 const copyDir = mkdtempSync(join(tmpdir(), 'browser-js-'));
 const modulePath = join(copyDir, 'browser.mjs');
 copyFileSync(join(siteDir, 'browser.js'), modulePath);
-const { TcPredictor, FormulaError, fsum, deterministicLog, expf, logf } =
-  await import(pathToFileURL(modulePath).href);
+const {
+  TcPredictor,
+  FormulaError,
+  decodeTrees,
+  fsum,
+  deterministicLog,
+  expf,
+  logf,
+} = await import(pathToFileURL(modulePath).href);
 rmSync(copyDir, { recursive: true, force: true });
 const manifest = JSON.parse(readFileSync(join(siteDir, 'model.json'), 'utf8'));
-const bytes = readFileSync(join(siteDir, manifest.trees_file));
-const predictor = new TcPredictor(
+const trees = await decodeTrees(
+  readFileSync(join(siteDir, manifest.trees_file), 'utf8'),
   manifest,
-  bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
 );
+const predictor = new TcPredictor(manifest, trees);
 const request = JSON.parse(readFileSync(requestFile, 'utf8'));
 
 const attempt = (fn) => {

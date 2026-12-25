@@ -20,7 +20,7 @@ const codePoints = (text) => Array.from(text).length;
 
 export class TcPredictor {
   constructor(manifest, buffer) {
-    if (manifest.format !== 1)
+    if (manifest.format !== 2)
       throw new Error(`unsupported model format ${manifest.format}`);
     this.manifest = manifest;
     this.modelId = manifest.model_id;
@@ -315,7 +315,7 @@ export class TcPredictor {
   }
 }
 
-/** Fetch model.json and trees.bin from baseUrl (relative to the page) and build a predictor. */
+/** Fetch model.json and trees.txt from baseUrl (relative to the page) and build a predictor. */
 export async function loadPredictor(baseUrl = './') {
   const base = new URL(baseUrl, globalThis.location?.href);
   const fetchOk = async (name) => {
@@ -325,8 +325,33 @@ export async function loadPredictor(baseUrl = './') {
     return response;
   };
   const manifest = await (await fetchOk('model.json')).json();
-  const buffer = await (await fetchOk(manifest.trees_file)).arrayBuffer();
+  const buffer = await decodeTrees(
+    await (await fetchOk(manifest.trees_file)).text(),
+    manifest,
+  );
   return new TcPredictor(manifest, buffer);
+}
+
+/**
+ * The tree tables from trees.txt, which holds them gzip-compressed and base64-encoded: a text
+ * file, so a static host serves it from the page's own origin (Hugging Face redirects binary
+ * files to its CDN, which the page's Content-Security-Policy refuses). gzip's checksum
+ * rejects a damaged file.
+ */
+export async function decodeTrees(text, manifest) {
+  if (manifest.trees_encoding !== 'gzip+base64') {
+    throw new Error(`unsupported tree encoding ${manifest.trees_encoding}`);
+  }
+  const binary = atob(text.trim());
+  const packed = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) packed[i] = binary.charCodeAt(i);
+  const stream = new Blob([packed])
+    .stream()
+    .pipeThrough(new DecompressionStream('gzip'));
+  const buffer = await new Response(stream).arrayBuffer();
+  if (buffer.byteLength !== manifest.trees_bytes)
+    throw new Error('the tree file is incomplete');
+  return buffer;
 }
 
 // ---- helpers ------------------------------------------------------------------------

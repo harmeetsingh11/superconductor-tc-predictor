@@ -10,7 +10,12 @@ Output:
     index.html   the demo page, switched to in-browser mode, with a strict CSP <meta> tag
     browser.js   the in-browser predictor (formula parser, features, trees, TreeSHAP)
     model.json   thresholds, interval margins, element tables, tree layout (no weights)
-    trees.bin    every tree node of the three models, little-endian typed arrays (~4 MB)
+    trees.txt    every tree node of the three models: little-endian typed arrays (4 MB),
+                 gzip-compressed and base64-encoded (2.2 MB)
+
+Every file is plain text, because a static host may store binary files elsewhere: Hugging
+Face redirects them to its CDN, another origin, which the page's Content-Security-Policy
+(connect-src 'self') refuses. Text files are served by the Space itself.
 
 Python stays the single source of truth: element tables, feature names, margins and the
 trees all come from this package and the trained models; tests/test_browser.py checks
@@ -20,6 +25,8 @@ that the browser gives the API's answers for every training material.
 from __future__ import annotations
 
 import argparse
+import base64
+import gzip
 import json
 import re
 import shutil
@@ -42,7 +49,7 @@ from superconductor_tc.formula import MAX_FORMULA_LENGTH
 from superconductor_tc.predictor import describe_feature
 from superconductor_tc.security import content_security_policy
 
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2  # 2: the trees are stored as gzip + base64 text (trees.txt)
 MAX_SCREEN_FORMULAS = 1000
 MAX_EXPLAINED = 100
 SOURCE_URL = "https://github.com/harmeetsingh11/superconductor-tc-predictor"
@@ -153,11 +160,13 @@ def export_browser_model(models_dir: Path, output_dir: Path) -> dict:
         "max_explained": MAX_EXPLAINED,
         "explanation_top_k": 5,
         "models": models,
-        "trees_file": "trees.bin",
-        "trees_bytes": buffer.size,
+        "trees_file": "trees.txt",
+        "trees_encoding": "gzip+base64",
+        "trees_bytes": buffer.size,  # after decoding
     }
     output_dir.mkdir(parents=True, exist_ok=True)
-    (output_dir / "trees.bin").write_bytes(buffer.tobytes())
+    packed = gzip.compress(buffer.tobytes(), compresslevel=9, mtime=0)  # mtime=0: reproducible
+    (output_dir / "trees.txt").write_text(base64.b64encode(packed).decode("ascii") + "\n")
     (output_dir / "model.json").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
     return manifest
 

@@ -26,7 +26,9 @@ git archive --format=tar HEAD src models | tar -x -C "$work"
 PYTHONPATH="$work/src" uv run --no-sync python -m superconductor_tc.browser_export \
   --models-dir "$work/models" --output "$work/site"
 git show HEAD:space/README.md > "$work/site/README.md"
-printf '*.bin filter=lfs diff=lfs merge=lfs -text\n' > "$work/site/.gitattributes"
+# No LFS/Xet patterns: Hugging Face serves LFS/Xet files from its CDN (another origin, which the
+# page's Content-Security-Policy refuses), while small text files come from the Space itself.
+echo "# Every file is plain text, served by the Space itself: no LFS/Xet." > "$work/site/.gitattributes"
 
 echo "Commit $commit -> https://huggingface.co/spaces/$SPACE_ID"
 if [[ -n "${DRY_RUN:-}" ]]; then

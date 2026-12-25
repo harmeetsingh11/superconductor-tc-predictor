@@ -733,7 +733,7 @@ Al</textarea
             const status = $('status');
             status.hidden = false;
             status.textContent =
-              'Loading the models into your browser (about 4 MB, first visit only)…';
+              'Loading the models into your browser (about 2 MB, first visit only)…';
             localModel = import('./browser.js')
               .then((module) => module.loadPredictor('./'))
               .then((model) => {

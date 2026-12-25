@@ -4,7 +4,9 @@ The JavaScript runs under Node.js (the engine family of Chrome and Edge). Locall
 tests that need it are skipped when `node` is not installed; in CI they are required.
 """
 
+import base64
 import ctypes
+import gzip
 import json
 import math
 import os
@@ -250,15 +252,24 @@ def test_screen_matches_the_api(js, client):
 
 
 # ---- the static site --------------------------------------------------------------------
-def test_static_site_files(site):
+def test_static_site_is_small_text_files(site):
+    """Hugging Face serves small text files from the Space itself, but redirects binary (and
+    large) files to its CDN, another origin, which the page's policy (connect-src 'self')
+    refuses. So every file must be UTF-8 text without NUL bytes, well under 10 MB."""
     assert sorted(p.name for p in site.iterdir()) == [
         "browser.js",
         "index.html",
         "model.json",
-        "trees.bin",
+        "trees.txt",
     ]
+    for path in site.iterdir():
+        data = path.read_bytes()
+        assert b"\0" not in data and len(data) < 5_000_000, path.name
+        data.decode("utf-8")
     manifest = json.loads((site / "model.json").read_text())
-    assert (site / "trees.bin").stat().st_size == manifest["trees_bytes"] < 5_000_000
+    assert manifest["trees_encoding"] == "gzip+base64"
+    trees = gzip.decompress(base64.b64decode((site / "trees.txt").read_text()))
+    assert len(trees) == manifest["trees_bytes"]
 
 
 def test_static_page_runs_in_browser_mode_under_a_strict_policy(site):
