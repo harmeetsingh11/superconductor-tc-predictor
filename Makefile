@@ -35,7 +35,7 @@ format: ## Auto-format code
 test: ## Run the test suite
 	uv run pytest
 
-notebook: ## Re-run notebook.ipynb top to bottom in a fresh kernel and save outputs (~10-15 min)
+notebook: ## Re-run notebook.ipynb top to bottom in a fresh kernel and save outputs (~20-30 min)
 	uv run jupyter nbconvert --to notebook --execute --inplace \
 		--ExecutePreprocessor.timeout=3600 notebook.ipynb
 
