@@ -11,7 +11,12 @@
 | Original records | SuperCon database, National Institute for Materials Science (NIMS), Japan |
 | License | [Creative Commons Attribution 4.0 (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/) |
 
-Citation:
+Cite the dataset as UCI requests:
+
+> Hamidieh, K. (2018). Superconductivty Data [Dataset]. UCI Machine Learning Repository.
+> https://doi.org/10.24432/C53P47
+
+and the paper that introduced it:
 
 > Hamidieh, K. (2018). A data-driven statistical model for predicting the critical
 > temperature of a superconductor. *Computational Materials Science*, 154, 346–354.
