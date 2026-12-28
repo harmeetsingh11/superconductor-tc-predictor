@@ -5,8 +5,10 @@ formula, together with a calibrated uncertainty range, the probability that chea
 nitrogen is cold enough to use it, and an explanation of what drove the estimate.
 
 [![CI](https://github.com/harmeetsingh11/superconductor-tc-predictor/actions/workflows/ci.yml/badge.svg)](https://github.com/harmeetsingh11/superconductor-tc-predictor/actions/workflows/ci.yml)
-[![Live demo](https://img.shields.io/badge/live_demo-Hugging_Face_Spaces-blue)](https://huggingface.co/spaces/harmeetsingh11/superconductor-tc-predictor)
-![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+[![Open in Spaces](https://huggingface.co/datasets/huggingface/badges/resolve/main/open-in-hf-spaces-sm.svg)](https://huggingface.co/spaces/harmeetsingh11/superconductor-tc-predictor)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue?logo=python&logoColor=white)
+[![uv](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/uv/main/assets/badge/v0.json)](https://github.com/astral-sh/uv)
+[![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 **Live demo: <https://huggingface.co/spaces/harmeetsingh11/superconductor-tc-predictor>**
