@@ -183,7 +183,12 @@ def browser_page(page: str) -> str:
     edits = [
         (r'<html\s+lang="en"\s*>', lambda m: '<html lang="en" data-backend="browser">'),
         (r'([ \t]*)<meta\s+charset="utf-8"\s*/?>', lambda m: f"{m[0]}\n{m[1]}{csp_tag}"),
-        (r'<a\s+href="docs"\s*>', lambda m: f'<a href="{SOURCE_URL}#use-the-api">'),
+        # On Hugging Face the page runs in a frame that may open new tabs but not leave it,
+        # and GitHub refuses to load in a frame, so links to it open in a new tab.
+        (
+            r'<a\s+href="docs"\s*>',
+            lambda m: f'<a href="{SOURCE_URL}#use-the-api" target="_blank" rel="noopener">',
+        ),
     ]
     for pattern, replacement in edits:
         page, count = re.subn(pattern, replacement, page, flags=re.IGNORECASE)

@@ -12,6 +12,7 @@ import math
 import os
 import platform
 import random
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -279,6 +280,17 @@ def test_static_page_runs_in_browser_mode_under_a_strict_policy(site):
     assert "script-src 'self' 'sha256-" in policy and "unsafe" not in policy
     assert "frame-ancestors" not in policy  # not allowed in a <meta> policy
     assert 'href="docs"' not in page  # the static site has no /docs
+
+
+def test_static_page_opens_other_sites_in_a_new_tab(site):
+    """On Hugging Face the page runs in a sandboxed frame that may open new tabs but not
+    navigate the page around it, and GitHub refuses to load inside a frame, so a plain
+    link to GitHub would show an error inside the Space."""
+    page = (site / "index.html").read_text()
+    external = [tag for tag in re.findall(r"<a\b[^>]*>", page) if 'href="http' in tag]
+    assert len(external) == 2  # API documentation and source code
+    for tag in external:
+        assert 'target="_blank"' in tag and 'rel="noopener"' in tag, tag
 
 
 def test_browser_page_refuses_an_unexpected_page():

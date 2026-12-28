@@ -149,7 +149,7 @@ and where to find it:
 2. Skim the notebook, rendered on
    [nbviewer](https://nbviewer.org/github/harmeetsingh11/superconductor-tc-predictor/blob/main/notebook.ipynb)
    if GitHub does not display it.
-3. `git clone`, `make setup`, `make test` (165 tests), `make serve`, then open
+3. `git clone`, `make setup`, `make test` (166 tests), `make serve`, then open
    <http://localhost:9696>. Details in [Run the project locally](#run-the-project-locally).
 
 ---
@@ -601,8 +601,8 @@ not at import time; this check finds that in seconds.
 make test
 ```
 
-Expected: `165 passed` in about two minutes. Without Node.js, the 9 tests that run the
-JavaScript version are skipped (`156 passed, 9 skipped`); CI always runs them.
+Expected: `166 passed` in about two minutes. Without Node.js, the 9 tests that run the
+JavaScript version are skipped (`157 passed, 9 skipped`); CI always runs them.
 
 ### 4. Explore the notebook
 
@@ -1059,7 +1059,7 @@ JavaScript port that the tests hold to bit-for-bit parity.
 
 ### Tests
 
-165 tests in [`tests/`](tests) run in about two minutes (`make test`):
+166 tests in [`tests/`](tests) run in about two minutes (`make test`):
 
 | File | What it checks |
 |---|---|
@@ -1076,7 +1076,7 @@ JavaScript port that the tests hold to bit-for-bit parity.
 | `test_security.py` | The Content-Security-Policy pins the page's exact inline script and stylesheet |
 | `test_onnx.py` | The ONNX service matches XGBoost on every material; the committed ONNX file is up to date |
 | `test_lambda.py` | The Lambda handler returns the same JSON as the API, for direct and HTTP invocations |
-| `test_browser.py` | The JavaScript version is bit-identical to Python and XGBoost (see above) |
+| `test_browser.py` | The JavaScript version is bit-identical to Python and XGBoost (see above); the static site's files and links work on Hugging Face |
 | `test_notebook.py` | The notebook has no error outputs and was run top to bottom in one session |
 | `test_package.py` | Package version and paths |
 
@@ -1086,7 +1086,7 @@ Every push runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
 | Job | What it does |
 |---|---|
-| Lint and test | `ruff check`, `ruff format --check`, all 165 tests |
+| Lint and test | `ruff check`, `ruff format --check`, all 166 tests |
 | Audit | `pip-audit` on every package the services ship |
 | Docker | Builds the image, starts it, waits for the health check, calls `/predict` and `/screen`, checks it does not run as root |
 | Lambda | Builds the Lambda image, starts it with the emulator and invokes it |
@@ -1165,7 +1165,7 @@ superconductor-tc-predictor/
 │   ├── security.py             #   Content-Security-Policy, request size limit
 │   └── web/                    #   index.html (demo page), browser.js (in-browser models)
 ├── models/                     # Trained models, metadata.json, model.onnx
-├── tests/                      # 165 tests (tests/js: Node.js runner for the browser tests)
+├── tests/                      # 166 tests (tests/js: Node.js runner for the browser tests)
 ├── Dockerfile                  # Production image for the API
 ├── k8s/                        # kind cluster, Deployment, Service, HorizontalPodAutoscaler
 ├── serverless/                 # AWS Lambda handler and Dockerfile
