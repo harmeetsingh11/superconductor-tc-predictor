@@ -1255,6 +1255,13 @@ The threat model, the out-of-scope items and how to report a vulnerability are i
   negative examples, from another database.
 - **Deploy the API itself to a managed cloud service**, for example the Lambda container
   behind a function URL, alongside the static demo.
+- **Monitor it in production.** Log each request's material family, warnings and
+  prediction, and track how often inputs fall outside the training data (unseen elements,
+  unusual chemistries) and how the predictions shift over time: early signs that the
+  model is being used on chemistry it never learned.
+- **Track experiments in a model registry** such as MLflow once the data changes over
+  time. For now, the model ID (derived from the configuration and the data checksum) in
+  every API response ties each prediction to the exact training run.
 - **Active learning:** suggest which candidates to measure next, where the model is most
   uncertain.
 
